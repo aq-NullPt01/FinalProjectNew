@@ -1,5 +1,6 @@
 package project.handler;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -12,141 +13,170 @@ import project.process.DataStorageAPI;
 import project.process.IntegerData;
 import project.process.OutputData;
 
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
 public class JobHandler {
 
 	
-    // API dependencies
-    private final DataStorageAPI storage;
-    private final ComputationAPI computation;
+	 private static final int MAX_THREADS = 4;
 
-    // Constructor injection with validation
-    public JobHandler(
-            DataStorageAPI storage,
-            ComputationAPI computation) {
+	    private final DataStorageAPI storage;
+	    private final ComputationAPI computation;
 
-        this.storage = Objects.requireNonNull(
-                storage, "DataStorageAPI cannot be null");
+	    public JobHandler(
+	            DataStorageAPI storage,
+	            ComputationAPI computation) {
 
-        this.computation = Objects.requireNonNull(
-                computation, "ComputationAPI cannot be null");
-    }
+	        this.storage = Objects.requireNonNull(storage, "DataStorageAPI cannot be null");
 
-    // Execute a computation job
-    public void execute(JobRequest job) {
+	        this.computation = Objects.requireNonNull(computation, "ComputationAPI cannot be null");
+	    }
 
-        // Validate the job request
-        Objects.requireNonNull(
-                job, "JobRequest cannot be null");
+	    // Execute a single-threaded job.
+	    public void execute(JobRequest job) {
 
-        Objects.requireNonNull(
-                job.getInputSource(),
-                "Input source cannot be null");
+	        List<Integer> limits = readInput(job);
 
-        Objects.requireNonNull(
-                job.getOutputDestination(),
-                "Output destination cannot be null");
+	        List<ComputationResult> results = new ArrayList<>();
 
-        // Read input data
-        IntegerData input =
-                storage.readInputData(job.getInputSource());
+	        for (int limit : limits) {
+	            results.add(computeResult(limit));
+	        }
 
-        if (input == null) {
-            throw new IllegalStateException(
-                    "Data storage returned null input");
-        }
+	        writeResults(job, limits, results);
+	    }
 
-        List<Integer> limits = input.getValues();
+	    // Execute a multi-threaded job.
+	    public void executeParallel(JobRequest job) {
 
-        if (limits == null) {
-            throw new IllegalStateException(
-                    "Input values cannot be null");
-        }
+	        List<Integer> limits = readInput(job);
 
-        StringBuilder text = new StringBuilder();
+	        ExecutorService executor = Executors.newFixedThreadPool(MAX_THREADS);
 
-        // Get result delimiters
-        ResultDelimiters delimiters = job.getDelimiters();
+	        List<Future<ComputationResult>> futures = new ArrayList<>();
 
-        // Null delimiters are valid: use defaults
-        if (delimiters == null) {
-            delimiters = ResultDelimiters.defaults();
-        }
+	        List<ComputationResult> results = new ArrayList<>();
 
-        // Process each input value
-        for (int i = 0; i < limits.size(); i++) {
+	        try {
 
-            Integer value = limits.get(i);
+	            // Submit each computation to the thread pool.
+	            for (int limit : limits) {
 
-            if (value == null) {
-                throw new IllegalArgumentException(
-                        "Input value at index " + i
-                        + " cannot be null");
-            }
+	                futures.add(executor.submit(() -> computeResult(limit)));
+	            }
 
-            final int limit = value;
+	            // Retrieve results in the original input order.
+	            for (Future<ComputationResult> future : futures) {
+	                results.add(future.get());
+	            }
 
-            // Create computation request
-            ComputationRequest request =
-                    new ComputationRequest() {
+	            writeResults(job, limits, results);
 
-                @Override
-                public int getMaximumValue() {
-                    return limit;
-                }
-            };
+	        } catch (InterruptedException exception) {
 
-            // Compute Pythagorean triples
-            ComputationResult result =
-                    computation.compute(request);
+	            Thread.currentThread().interrupt();
 
-            if (result == null) {
-                throw new IllegalStateException(
-                        "Computation returned null result");
-            }
+	            throw new IllegalStateException("Computation interrupted", exception);
 
-            if (result.getPythagoreanTriples() == null) {
-                throw new IllegalStateException(
-                        "Computation returned null triples");
-            }
+	        } catch (ExecutionException exception) {
 
-            // Add delimiter between results
-            if (i > 0) {
-                text.append(
-                        delimiters.getResultDelimiter());
-            }
+	            throw new IllegalStateException( "Parallel computation failed: " + exception.getCause(),exception.getCause());
 
-            // Format output
-            text.append(limit);
+	        } finally {
 
-            String inputResultDelimiter =
-                    delimiters.getInputResultDelimiter();
+	            executor.shutdownNow();
+	        }
+	    }
 
-            if (!inputResultDelimiter.equals(
-                    delimiters.getResultDelimiter())) {
+	    // Shared input validation and reading logic.
+	    private List<Integer> readInput(JobRequest job) {
 
-                text.append(inputResultDelimiter);
-            }
+	        Objects.requireNonNull( job, "JobRequest cannot be null");
 
-            text.append(
-                    String.join(
-                            ",",
-                            result.getPythagoreanTriples()));
-        }
+	        Objects.requireNonNull(job.getInputSource(),"Input source cannot be null");
 
-        // Create output data
-        final String formatted = text.toString();
+	        Objects.requireNonNull(job.getOutputDestination(),"Output destination cannot be null");
 
-        OutputData output = new OutputData() {
+	        IntegerData input = storage.readInputData(job.getInputSource());
 
-            @Override
-            public String getData() {
-                return formatted;
-            }
-        };
+	        if (input == null) {
+	            throw new IllegalStateException(
+	                    "Data storage returned null input");
+	        }
 
-        // Write results
-        storage.writeOutputData(
-                job.getOutputDestination(),
-                output);
-    }
-}
+	        List<Integer> limits = input.getValues();
+
+	        if (limits == null) {
+	            throw new IllegalStateException("Input values cannot be null");
+	        }
+
+	        List<Integer> validatedLimits = new ArrayList<>(limits);
+
+	        for (int i = 0; i < validatedLimits.size(); i++) {
+
+	            if (validatedLimits.get(i) == null) {
+	                throw new IllegalArgumentException( "Input value at index " + i + " cannot be null");
+	            }
+	        }
+
+	        return validatedLimits;
+	    }
+
+	    // Shared computation logic.
+	    private ComputationResult computeResult(int limit) {
+
+	        ComputationRequest request = () -> limit;
+
+	        ComputationResult result = computation.compute(request);
+
+	        if (result == null) {
+	            throw new IllegalStateException("Computation returned null result");
+	        }
+
+	        if (result.getPythagoreanTriples() == null) {
+	            throw new IllegalStateException("Computation returned null triples");
+	        }
+
+	        return result;
+	    }
+
+	    // Shared output formatting and writing logic.
+	    private void writeResults( JobRequest job,List<Integer> limits,List<ComputationResult> results) {
+
+	        StringBuilder text = new StringBuilder();
+
+	        ResultDelimiters delimiters = job.getDelimiters();
+
+	        if (delimiters == null) {
+	            delimiters = ResultDelimiters.defaults();
+	        }
+
+	        for (int i = 0; i < limits.size(); i++) {
+
+	            if (i > 0) {
+	                text.append(delimiters.getResultDelimiter());
+	            }
+
+	            text.append(limits.get(i));
+
+	            String inputResultDelimiter = delimiters.getInputResultDelimiter();
+
+	            if (!inputResultDelimiter.equals(delimiters.getResultDelimiter())) {
+
+	                text.append(inputResultDelimiter);
+	            }
+
+	            text.append(
+	                    String.join( ",",results.get(i).getPythagoreanTriples()));
+	        }
+
+	        final String formatted = text.toString();
+
+	        OutputData output = () -> formatted;
+
+	        storage.writeOutputData(job.getOutputDestination(),output);
+	    }
+	}
