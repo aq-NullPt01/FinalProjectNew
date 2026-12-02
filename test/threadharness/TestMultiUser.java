@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import project.conceptual.ComputationAPI;
 import project.conceptual.ComputationAPIImpl;
 import project.network.ComputeEngineAPI;
-import project.network.ComputeEngineAPIImpl;
+import project.network.MultiThreadedComputeEngineAPIImpl;
 import project.process.DataStorageAPI;
 import project.process.DataStorageAPIImpl;
 
@@ -34,7 +34,7 @@ public class TestMultiUser {
 
 		DataStorageAPI storage = new DataStorageAPIImpl();
 
-		coordinator = new ComputeEngineAPIImpl(storage, computation);
+		coordinator = new MultiThreadedComputeEngineAPIImpl(storage, computation);
 	}
 
 	@Test
