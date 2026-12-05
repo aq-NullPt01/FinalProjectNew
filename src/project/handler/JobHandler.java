@@ -1,6 +1,7 @@
 package project.handler;
 
 import java.util.ArrayList;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -23,12 +24,19 @@ public class JobHandler {
 	
 	 private static final int MAX_THREADS = 4;
 
+	// Shared computation pool for all jobs.
+	    private static final ExecutorService EXECUTOR =
+	            Executors.newFixedThreadPool(
+	                    MAX_THREADS, task -> {
+	                        Thread worker = new Thread(task);
+	                        worker.setDaemon(true);
+	                        return worker;
+	                    });
+
 	    private final DataStorageAPI storage;
 	    private final ComputationAPI computation;
 
-	    public JobHandler(
-	            DataStorageAPI storage,
-	            ComputationAPI computation) {
+	    public JobHandler(DataStorageAPI storage, ComputationAPI computation) {
 
 	        this.storage = Objects.requireNonNull(storage, "DataStorageAPI cannot be null");
 
@@ -40,7 +48,7 @@ public class JobHandler {
 
 	        List<Integer> limits = readInput(job);
 
-	        List<ComputationResult> results = new ArrayList<>();
+	        List<ComputationResult> results =new ArrayList<>();
 
 	        for (int limit : limits) {
 	            results.add(computeResult(limit));
@@ -54,21 +62,19 @@ public class JobHandler {
 
 	        List<Integer> limits = readInput(job);
 
-	        ExecutorService executor = Executors.newFixedThreadPool(MAX_THREADS);
+	        List<Future<ComputationResult>> futures =new ArrayList<>();
 
-	        List<Future<ComputationResult>> futures = new ArrayList<>();
-
-	        List<ComputationResult> results = new ArrayList<>();
+	        List<ComputationResult> results =new ArrayList<>();
 
 	        try {
 
-	            // Submit each computation to the thread pool.
+	            // Submit tasks to the shared thread pool.
 	            for (int limit : limits) {
 
-	                futures.add(executor.submit(() -> computeResult(limit)));
+	                futures.add(EXECUTOR.submit( () -> computeResult(limit)));
 	            }
 
-	            // Retrieve results in the original input order.
+	            // Preserve the original input ordering.
 	            for (Future<ComputationResult> future : futures) {
 	                results.add(future.get());
 	            }
@@ -83,41 +89,49 @@ public class JobHandler {
 
 	        } catch (ExecutionException exception) {
 
-	            throw new IllegalStateException( "Parallel computation failed: " + exception.getCause(),exception.getCause());
+	            throw new IllegalStateException("Parallel computation failed: " + exception.getCause(),exception.getCause());
 
 	        } finally {
 
-	            executor.shutdownNow();
+	            // Cancel unfinished tasks belonging to this job.
+	            // Do not shut down the shared executor.
+	            for (Future<ComputationResult> future : futures) {
+
+	                if (!future.isDone()) {
+	                    future.cancel(true);
+	                }
+	            }
 	        }
 	    }
 
-	    // Shared input validation and reading logic.
+	    // Shared input validation and reading.
 	    private List<Integer> readInput(JobRequest job) {
 
-	        Objects.requireNonNull( job, "JobRequest cannot be null");
+	        Objects.requireNonNull(job, "JobRequest cannot be null");
 
 	        Objects.requireNonNull(job.getInputSource(),"Input source cannot be null");
 
-	        Objects.requireNonNull(job.getOutputDestination(),"Output destination cannot be null");
+	        Objects.requireNonNull( job.getOutputDestination(),"Output destination cannot be null");
 
-	        IntegerData input = storage.readInputData(job.getInputSource());
+	        IntegerData input =storage.readInputData(job.getInputSource());
 
 	        if (input == null) {
-	            throw new IllegalStateException(
-	                    "Data storage returned null input");
+	            throw new IllegalStateException("Data storage returned null input");
 	        }
 
 	        List<Integer> limits = input.getValues();
 
 	        if (limits == null) {
-	            throw new IllegalStateException("Input values cannot be null");
+	            throw new IllegalStateException( "Input values cannot be null");
 	        }
 
-	        List<Integer> validatedLimits = new ArrayList<>(limits);
+	        List<Integer> validatedLimits =
+	                new ArrayList<>(limits);
 
 	        for (int i = 0; i < validatedLimits.size(); i++) {
 
 	            if (validatedLimits.get(i) == null) {
+
 	                throw new IllegalArgumentException( "Input value at index " + i + " cannot be null");
 	            }
 	        }
@@ -130,21 +144,23 @@ public class JobHandler {
 
 	        ComputationRequest request = () -> limit;
 
-	        ComputationResult result = computation.compute(request);
+	        ComputationResult result =computation.compute(request);
 
 	        if (result == null) {
-	            throw new IllegalStateException("Computation returned null result");
+
+	            throw new IllegalStateException( "Computation returned null result");
 	        }
 
 	        if (result.getPythagoreanTriples() == null) {
+
 	            throw new IllegalStateException("Computation returned null triples");
 	        }
 
 	        return result;
 	    }
 
-	    // Shared output formatting and writing logic.
-	    private void writeResults( JobRequest job,List<Integer> limits,List<ComputationResult> results) {
+	    // Shared output formatting and writing.
+	    private void writeResults(JobRequest job,List<Integer> limits,List<ComputationResult> results) {
 
 	        StringBuilder text = new StringBuilder();
 
@@ -157,20 +173,20 @@ public class JobHandler {
 	        for (int i = 0; i < limits.size(); i++) {
 
 	            if (i > 0) {
+
 	                text.append(delimiters.getResultDelimiter());
 	            }
 
 	            text.append(limits.get(i));
 
-	            String inputResultDelimiter = delimiters.getInputResultDelimiter();
+	            String inputResultDelimiter =delimiters.getInputResultDelimiter();
 
 	            if (!inputResultDelimiter.equals(delimiters.getResultDelimiter())) {
 
 	                text.append(inputResultDelimiter);
 	            }
 
-	            text.append(
-	                    String.join( ",",results.get(i).getPythagoreanTriples()));
+	            text.append(String.join(",",results.get(i).getPythagoreanTriples()));
 	        }
 
 	        final String formatted = text.toString();
@@ -179,4 +195,4 @@ public class JobHandler {
 
 	        storage.writeOutputData(job.getOutputDestination(),output);
 	    }
-	}
+}
