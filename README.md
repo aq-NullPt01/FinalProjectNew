@@ -17,36 +17,100 @@ Example output:   (3,4,5),(6,8,10)
 
 
 
+
 ## Checkpoint 6: Multi-threaded Compute Engine
 
 ### Overview
-The compute engine supports both single-threaded and
-multi-threaded execution of Pythagorean triple computations.
 
-### Thread Limit
-The multi-threaded implementation uses
-Executors.newFixedThreadPool(4), allowing a maximum of
-four worker threads per submitted job.
+The compute engine supports single-threaded and multi-threaded
+execution of Pythagorean triple computations.
 
-Four threads were selected to improve computation performance
-while limiting resource consumption within each job.
-Simultaneous user jobs may each have their own thread pool.
+### Shared Thread Pool
 
-### Implementation
-- ComputeEngineAPIImpl: Single-threaded implementation.
-- MultiThreadedComputeEngineAPIImpl: Multi-threaded implementation.
-- AbstractComputeEngine: Shares constructor initialization
-  and job response generation.
-- JobHandler: Shares input validation, computation,
-  output formatting, and data storage operations.
+Following Checkpoint 6 feedback, the JobHandler uses one shared
+ExecutorService with a fixed pool of four worker threads.
+
+The executor is declared as a static final field so that
+concurrent parallel jobs share the same thread pool.
+
+This limits parallel computation to four worker threads
+within the application process, regardless of the number
+of concurrent users.
+
+Additional computation tasks wait in the shared task queue.
+
+### Shared Implementation
+
+Both compute engine implementations share input validation,
+computation logic, output formatting, data storage operations,
+and response generation.
 
 ### Result Ordering
-Each computation is submitted independently to the thread pool.
-A List of Future objects stores the tasks in the original
-input order. Future.get() retrieves the results in that same
-order, ensuring consistent output between both implementations.
+
+Future objects are stored and retrieved in the original
+input order, ensuring that parallel execution produces
+the same ordered output as sequential execution.
 
 ### Resource Management
-The executor is shut down after each job completes or fails.
-Existing input validation and exception handling are preserved.
 
+The shared executor remains available throughout the
+application lifetime. Individual jobs do not shut it down.
+
+Unfinished tasks belonging to failed or interrupted jobs
+are cancelled when possible.
+
+### Checkpoint 6 Feedback Corrections
+
+- Replaced per-job executors with one shared executor.
+- Limited parallel computation to four worker threads.
+- Removed generated bin files from Git tracking.
+- Removed temporary manual testing files from Git tracking.
+- Removed the duplicate Gson dependency.
+- Updated .gitignore to prevent generated files from
+  being committed again.
+
+## Checkpoint 7 – Part 1: gRPC Compute Server
+
+### Network Communication
+
+The compute engine was extended to support network communication using gRPC and Protocol Buffers. The `compute_engine.proto` file defines the network service, computation requests, and computation responses.
+
+The compute server listens on localhost using port 50051. The `ComputeGrpcService` class converts incoming Protocol Buffers requests into the existing Network API job requests, allowing the existing computation engine to be reused.
+
+### Supported Features
+
+- Integer list input
+- Uploaded file contents
+- Output file destinations
+- Default and custom result delimiters
+- Successful and unsuccessful job responses
+- Multithreaded computation
+- Input validation and exception handling
+
+### Running the Compute Server
+
+```bash
+./gradlew --console=plain runComputeServer
+```
+
+The server remains active while waiting for incoming computation requests. Press Control+C to stop the server.
+
+### Integration Testing
+
+The `TestComputeGrpcService` class verifies network communication using real gRPC client and server implementations.
+
+The integration tests cover integer list input, uploaded file contents, missing input, invalid input, and custom delimiters.
+
+Temporary output directories are used to prevent unnecessary generated files from being committed to the repository.
+
+Run the networking integration tests using:
+
+```bash
+./gradlew test --tests "*TestComputeGrpcService"
+```
+
+Run the complete test suite using:
+
+```bash
+./gradlew clean test
+```
