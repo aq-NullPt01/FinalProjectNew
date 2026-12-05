@@ -21,16 +21,22 @@ public class DataStorageAPIImpl implements DataStorageAPI {
 
         // Checkpoint 5: Validate input source
         if (source == null) {
-            throw new IllegalArgumentException(
-                    "Input source cannot be null");
+            throw new IllegalArgumentException("Input source cannot be null");
         }
+
+       // Checkpoint 7: Support input stored in memory.
+       if (source instanceof InMemoryInputSource) {
+
+             InMemoryInputSource memorySource =(InMemoryInputSource) source;
+
+         return memorySource::getValues;
+}
 
         String location = source.getLocation();
 
         // Validate file location
         if (location == null || location.trim().isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Input file location cannot be empty");
+            throw new IllegalArgumentException("Input file location cannot be empty");
         }
 
         Path inputPath = Path.of(location);
@@ -38,8 +44,7 @@ public class DataStorageAPIImpl implements DataStorageAPI {
         List<Integer> values = new ArrayList<>();
 
         try {
-            List<String> lines = Files.readAllLines(
-                    inputPath, StandardCharsets.UTF_8);
+            List<String> lines = Files.readAllLines(inputPath, StandardCharsets.UTF_8);
 
             for (String line : lines) {
 
@@ -49,8 +54,7 @@ public class DataStorageAPIImpl implements DataStorageAPI {
                     continue;
                 }
 
-                String[] numbers =
-                        trimmedLine.split("[,\\s]+");
+                String[] numbers = trimmedLine.split("[,\\s]+");
 
                 for (String number : numbers) {
 
@@ -59,9 +63,7 @@ public class DataStorageAPIImpl implements DataStorageAPI {
 
                     } catch (NumberFormatException exception) {
 
-                        throw new IllegalArgumentException(
-                                "Invalid integer in input file: "
-                                + number, exception);
+                        throw new IllegalArgumentException( "Invalid integer in input file: " + number, exception);
                     }
                 }
             }

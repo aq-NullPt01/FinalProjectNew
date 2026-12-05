@@ -68,3 +68,49 @@ are cancelled when possible.
 - Removed the duplicate Gson dependency.
 - Updated .gitignore to prevent generated files from
   being committed again.
+
+## Checkpoint 7 – Part 1: gRPC Compute Server
+
+### Network Communication
+
+The compute engine was extended to support network communication using gRPC and Protocol Buffers. The `compute_engine.proto` file defines the network service, computation requests, and computation responses.
+
+The compute server listens on localhost using port 50051. The `ComputeGrpcService` class converts incoming Protocol Buffers requests into the existing Network API job requests, allowing the existing computation engine to be reused.
+
+### Supported Features
+
+- Integer list input
+- Uploaded file contents
+- Output file destinations
+- Default and custom result delimiters
+- Successful and unsuccessful job responses
+- Multithreaded computation
+- Input validation and exception handling
+
+### Running the Compute Server
+
+```bash
+./gradlew --console=plain runComputeServer
+```
+
+The server remains active while waiting for incoming computation requests. Press Control+C to stop the server.
+
+### Integration Testing
+
+The `TestComputeGrpcService` class verifies network communication using real gRPC client and server implementations.
+
+The integration tests cover integer list input, uploaded file contents, missing input, invalid input, and custom delimiters.
+
+Temporary output directories are used to prevent unnecessary generated files from being committed to the repository.
+
+Run the networking integration tests using:
+
+```bash
+./gradlew test --tests "*TestComputeGrpcService"
+```
+
+Run the complete test suite using:
+
+```bash
+./gradlew clean test
+```

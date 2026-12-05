@@ -1,19 +1,27 @@
-apply plugin: 'java'
-apply plugin: 'eclipse'
+plugins {
+    id 'java'
+    id 'eclipse'
+    id 'com.google.protobuf' version '0.9.4'
+}
 
-eclipse.project.name = 'FinalProjectNew' 
+eclipse.project.name = 'FinalProjectNew'
 
 sourceSets {
-	main {
-	  java {
-		srcDirs = ['src']
-	  }
-	}
-	test {
-	  java {
-	     srcDirs = ['test']
-	  }
-	 }
+    main {
+        java {
+            srcDirs = [
+                'src',
+                'build/generated/source/proto/main/java',
+                'build/generated/source/proto/main/grpc'
+            ]
+        }
+    }
+
+    test {
+        java {
+            srcDirs = ['test']
+        }
+    }
 }
 
 repositories {
@@ -21,15 +29,64 @@ repositories {
 }
 
 dependencies {
-    testImplementation('org.junit.jupiter:junit-jupiter:5.10.2')
-	testImplementation('org.mockito:mockito-core:5.10.0')
-	implementation('com.google.code.gson:gson:2.13.1')
-	testImplementation ('fr.inria.gforge.spoon:spoon-core:11.1.0')
-	
-	
+
+    // Existing project dependencies
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation 'org.mockito:mockito-core:5.10.0'
+    testImplementation 'fr.inria.gforge.spoon:spoon-core:11.1.0'
+
+    implementation 'com.google.code.gson:gson:2.13.1'
+
+    // Checkpoint 7: gRPC dependencies
+    implementation 'io.grpc:grpc-netty-shaded:1.63.0'
+    implementation 'io.grpc:grpc-protobuf:1.63.0'
+    implementation 'io.grpc:grpc-stub:1.63.0'
+
+    // Protocol Buffers
+    implementation 'com.google.protobuf:protobuf-java:3.25.3'
+
+    // Required by generated gRPC classes
+    compileOnly 'javax.annotation:javax.annotation-api:1.3.2'
+}
+
+protobuf {
+    protoc {
+        artifact = 'com.google.protobuf:protoc:3.25.3'
+    }
+
+    plugins {
+        grpc {
+            artifact = 'io.grpc:protoc-gen-grpc-java:1.63.0'
+        }
+    }
+
+    generateProtoTasks {
+        all().each { task ->
+            task.plugins {
+                grpc {}
+            }
+        }
+    }
+}
+
+// Generate networking classes before compiling Java.
+tasks.named('compileJava') {
+    dependsOn tasks.named('generateProto')
+}
+
+// Generate networking classes before configuring Eclipse.
+tasks.named('eclipse') {
+    dependsOn tasks.named('generateProto')
 }
 
 test {
     useJUnitPlatform()
-    
+}
+
+// Start the compute server.
+tasks.register('runComputeServer', JavaExec) {
+    group = 'application'
+    description = 'Starts the gRPC compute server'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'project.server.ComputeServer'
 }
