@@ -10,3 +10,10 @@ bin/
 *.class
 .DS_Store
 .DS_Store
+
+# Temporary manual testing files
+/manualTestOutput.txt
+/input.txt
+
+# Eclipse compiled output
+/bin/

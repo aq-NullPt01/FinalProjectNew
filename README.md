@@ -17,36 +17,54 @@ Example output:   (3,4,5),(6,8,10)
 
 
 
+
 ## Checkpoint 6: Multi-threaded Compute Engine
 
 ### Overview
-The compute engine supports both single-threaded and
-multi-threaded execution of Pythagorean triple computations.
 
-### Thread Limit
-The multi-threaded implementation uses
-Executors.newFixedThreadPool(4), allowing a maximum of
-four worker threads per submitted job.
+The compute engine supports single-threaded and multi-threaded
+execution of Pythagorean triple computations.
 
-Four threads were selected to improve computation performance
-while limiting resource consumption within each job.
-Simultaneous user jobs may each have their own thread pool.
+### Shared Thread Pool
 
-### Implementation
-- ComputeEngineAPIImpl: Single-threaded implementation.
-- MultiThreadedComputeEngineAPIImpl: Multi-threaded implementation.
-- AbstractComputeEngine: Shares constructor initialization
-  and job response generation.
-- JobHandler: Shares input validation, computation,
-  output formatting, and data storage operations.
+Following Checkpoint 6 feedback, the JobHandler uses one shared
+ExecutorService with a fixed pool of four worker threads.
+
+The executor is declared as a static final field so that
+concurrent parallel jobs share the same thread pool.
+
+This limits parallel computation to four worker threads
+within the application process, regardless of the number
+of concurrent users.
+
+Additional computation tasks wait in the shared task queue.
+
+### Shared Implementation
+
+Both compute engine implementations share input validation,
+computation logic, output formatting, data storage operations,
+and response generation.
 
 ### Result Ordering
-Each computation is submitted independently to the thread pool.
-A List of Future objects stores the tasks in the original
-input order. Future.get() retrieves the results in that same
-order, ensuring consistent output between both implementations.
+
+Future objects are stored and retrieved in the original
+input order, ensuring that parallel execution produces
+the same ordered output as sequential execution.
 
 ### Resource Management
-The executor is shut down after each job completes or fails.
-Existing input validation and exception handling are preserved.
 
+The shared executor remains available throughout the
+application lifetime. Individual jobs do not shut it down.
+
+Unfinished tasks belonging to failed or interrupted jobs
+are cancelled when possible.
+
+### Checkpoint 6 Feedback Corrections
+
+- Replaced per-job executors with one shared executor.
+- Limited parallel computation to four worker threads.
+- Removed generated bin files from Git tracking.
+- Removed temporary manual testing files from Git tracking.
+- Removed the duplicate Gson dependency.
+- Updated .gitignore to prevent generated files from
+  being committed again.
