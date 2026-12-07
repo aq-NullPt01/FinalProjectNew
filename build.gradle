@@ -90,3 +90,18 @@ tasks.register('runComputeServer', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'project.server.ComputeServer'
 }
+// Start the frontend compute client.
+tasks.register('runComputeClient', JavaExec) {
+
+    group = 'application'
+
+    description = 'Starts the gRPC frontend client'
+
+    classpath = sourceSets.main.runtimeClasspath
+
+    mainClass = 'project.client.ComputeClient'
+
+    standardInput = System.in
+    standardOutput = System.out
+    errorOutput = System.err
+}
