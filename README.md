@@ -114,3 +114,41 @@ Run the complete test suite using:
 ```bash
 ./gradlew clean test
 ```
+## Checkpoint 7 – Part 2: Java Frontend Client
+
+A Java frontend application was implemented to communicate with the compute server using gRPC and Protocol Buffers.
+
+### Features
+
+- Manual integer input.
+- Input file uploads.
+- Configurable output file destinations.
+- Default and custom delimiters.
+- Job completion notifications.
+- Input validation and exception handling.
+- Network failure handling.
+
+### Running the Application
+
+Start the compute server:
+
+```bash
+./gradlew --console=plain runComputeServer
+```
+
+Start the frontend in a separate Terminal window:
+
+```bash
+./gradlew --no-daemon --console=plain runComputeClient
+```
+
+### Testing Results
+
+The frontend was tested using manual integer input, file uploads, custom delimiters, invalid integers, missing files, server-side failures, and unavailable network connections.
+
+The complete automated test suite and Gradle check task both completed successfully.
+
+```bash
+./gradlew clean test
+./gradlew check
+```

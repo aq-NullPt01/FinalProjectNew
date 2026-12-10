@@ -1,4 +1,3 @@
-
 syntax = "proto3";
 
 package compute;
@@ -7,35 +6,27 @@ option java_package = "project.grpc.compute";
 option java_multiple_files = true;
 
 service ComputeService {
-
     rpc SubmitJob(ComputeJobRequest)
         returns (ComputeJobResponse);
 }
 
 message ComputeJobRequest {
-
     oneof input {
         string file_contents = 1;
         IntegerList numbers = 2;
     }
 
     string output_path = 3;
-
     optional string input_result_delimiter = 4;
-
     optional string result_delimiter = 5;
 }
 
 message IntegerList {
-
     repeated int32 values = 1;
 }
 
 message ComputeJobResponse {
-
     bool accepted = 1;
-
     string job_id = 2;
-
     string message = 3;
 }
