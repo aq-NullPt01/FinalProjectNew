@@ -152,3 +152,77 @@ The complete automated test suite and Gradle check task both completed successfu
 ./gradlew clean test
 ./gradlew check
 ```
+## Checkpoint 7 – Part 3: Remote Data Storage API
+
+### Overview
+
+The Data Storage API was moved into an independent Java process. Communication between the compute server and the storage server is implemented using gRPC and Protocol Buffers.
+
+The GrpcDataStorageClient implements the existing DataStorageAPI interface, allowing the compute engine to access remote storage without modifying the computation logic or the JobHandler.
+
+### System Architecture
+
+The application consists of three independent processes:
+
+1. Frontend Client – collects user input, uploads files, submits computation requests, and displays job completion notifications.
+2. Compute Server – receives computation requests on port 50051, coordinates multithreaded computation, and communicates with the remote storage server.
+3. Data Storage Server – receives storage requests on port 50052 and performs input and output operations.
+
+### New Components
+
+- data_storage.proto: Defines the remote storage communication protocol.
+- DataStorageGrpcService.java: Implements the remote storage service.
+- DataStorageServer.java: Starts the independent storage server.
+- GrpcDataStorageClient.java: Implements the existing DataStorageAPI using gRPC.
+- TestRemoteDataStorage.java: Verifies remote storage and end-to-end computation.
+
+### Running the Application
+
+Start the storage server in the first Terminal window:
+
+```bash
+./gradlew --console=plain runDataStorageServer
+```
+
+Start the compute server in the second Terminal window:
+
+```bash
+./gradlew --console=plain runComputeServer
+```
+
+Start the frontend in the third Terminal window:
+
+```bash
+./gradlew --no-daemon --console=plain runComputeClient
+```
+
+The frontend supports manually entered integers, uploaded input files, configurable output destinations, and custom delimiters.
+
+Output files are written to the storage server's filesystem.
+
+### Exception Handling
+
+Storage exceptions are propagated through gRPC to the compute server. The compute server converts these exceptions into unsuccessful job responses, which are displayed by the frontend.
+
+### Testing
+
+The remote storage implementation was tested using in-memory input, file-based input, remote file output, uploaded file contents, custom delimiters, missing input files, and unavailable storage connections.
+
+Manual testing was also performed using three independent Java processes.
+
+Run the remote storage integration tests:
+
+```bash
+./gradlew test --tests "*TestRemoteDataStorage"
+```
+
+Run the complete automated test suite:
+
+```bash
+./gradlew clean test
+./gradlew check
+```
+
+### Checkpoint 6 Feedback
+
+The parallel computation engine uses a shared executor with a maximum of four computation workers across concurrent jobs. Unnecessary generated files were removed from Git tracking, and the duplicate Gson dependency was removed.
