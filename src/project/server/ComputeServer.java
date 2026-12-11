@@ -1,59 +1,89 @@
+
 package project.server;
 
 import java.net.InetSocketAddress;
 
+import io.grpc.ManagedChannel;
+import io.grpc.ManagedChannelBuilder;
 import io.grpc.Server;
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder;
 
 import project.conceptual.ComputationAPI;
 import project.conceptual.ComputationAPIImpl;
+
 import project.network.ComputeEngineAPI;
 import project.network.MultiThreadedComputeEngineAPIImpl;
+
 import project.process.DataStorageAPI;
-import project.process.DataStorageAPIImpl;
+import project.process.GrpcDataStorageClient;
 
 /**
  * Starts the gRPC compute engine server.
  */
 public class ComputeServer {
 
-    private static final int PORT = 50051;
+    private static final String HOST = "127.0.0.1";
+
+    private static final int COMPUTE_PORT = 50051;
+
+    private static final int STORAGE_PORT = 50052;
 
     /**
-     * Starts the server and waits for computation requests.
+     * Starts the compute server using remote data storage.
      *
      * @param args command-line arguments
      * @throws Exception if the server cannot start
      */
-    public static void main(String[] args)
-            throws Exception {
+    public static void main(String[] args) throws Exception {
 
-        DataStorageAPI storage =
-                new DataStorageAPIImpl();
+        ManagedChannel storageChannel =
+                ManagedChannelBuilder
+                        .forAddress(HOST, STORAGE_PORT)
+                        .usePlaintext()
+                        .build();
 
-        ComputationAPI computation =
-                new ComputationAPIImpl();
+        try {
 
-        ComputeEngineAPI engine =
-                new MultiThreadedComputeEngineAPIImpl(
-                        storage, computation);
+            DataStorageAPI storage =
+                    new GrpcDataStorageClient(storageChannel);
 
-        Server server = NettyServerBuilder
-                .forAddress(new InetSocketAddress(
-                        "127.0.0.1", PORT))
-                .addService(new ComputeGrpcService(engine))
-                .build()
-                .start();
+            ComputationAPI computation =
+                    new ComputationAPIImpl();
 
-        Runtime.getRuntime().addShutdownHook(
-                new Thread(server::shutdown));
+            ComputeEngineAPI engine =
+                    new MultiThreadedComputeEngineAPIImpl(
+                            storage, computation);
 
-        System.out.println(
-                "Compute server started on port " + PORT);
+            Server server = NettyServerBuilder
+                    .forAddress(new InetSocketAddress(
+                            HOST, COMPUTE_PORT))
+                    .addService(new ComputeGrpcService(engine))
+                    .build()
+                    .start();
 
-        System.out.println(
-                "Waiting for computation requests...");
+            Runtime.getRuntime().addShutdownHook(
+                    new Thread(() -> {
 
-        server.awaitTermination();
+                        server.shutdown();
+                        storageChannel.shutdownNow();
+                    }));
+
+            System.out.println(
+                    "Compute server started on port "
+                    + COMPUTE_PORT);
+
+            System.out.println(
+                    "Remote storage configured at "
+                    + HOST + ":" + STORAGE_PORT);
+
+            System.out.println(
+                    "Waiting for computation requests...");
+
+            server.awaitTermination();
+
+        } finally {
+
+            storageChannel.shutdownNow();
+        }
     }
 }

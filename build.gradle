@@ -105,3 +105,13 @@ tasks.register('runComputeClient', JavaExec) {
     standardOutput = System.out
     errorOutput = System.err
 }
+tasks.register('runDataStorageServer', JavaExec) {
+
+    group = 'application'
+
+    description = 'Starts the gRPC data storage server'
+
+    classpath = sourceSets.main.runtimeClasspath
+
+    mainClass = 'project.server.DataStorageServer'
+}

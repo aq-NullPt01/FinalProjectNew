@@ -1,0 +1,42 @@
+
+syntax = "proto3";
+
+package storage;
+
+option java_package = "project.grpc.storage";
+option java_multiple_files = true;
+
+service DataStorageService {
+
+    rpc ReadInput(StorageReadRequest)
+        returns (StorageReadResponse);
+
+    rpc WriteOutput(StorageWriteRequest)
+        returns (StorageWriteResponse);
+}
+
+message StorageIntegerList {
+    repeated int32 values = 1;
+}
+
+message StorageReadRequest {
+
+    oneof input {
+        string location = 1;
+        StorageIntegerList numbers = 2;
+    }
+}
+
+message StorageReadResponse {
+    repeated int32 values = 1;
+}
+
+message StorageWriteRequest {
+    string location = 1;
+    string data = 2;
+}
+
+message StorageWriteResponse {
+    bool success = 1;
+    string message = 2;
+}
